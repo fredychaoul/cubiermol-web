@@ -222,7 +222,7 @@
 <script>
 const CONFIG = {
   SHEET_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTAU-LDIGgGqZ7kK7MMLvhZ-VWvW3hzOh-Iw_uQLkvDIedjxqQ74rqlNFjI9SwWFA/pub?gid=1221015975&single=true&output=csv',
-  FOTOS_PATH: 'fotos/',
+  FOTOS_PATH: 'fotos-na/',
   REFRESH_SECONDS: 60,
 };
 
@@ -250,7 +250,7 @@ function driveUrl(id){
   return DRIVE_FOTOS[String(id)] || null;
 }
 function fotoUrl(p){
-  return CONFIG.FOTOS_PATH + p.id + '.jpg';
+  return driveUrl(p.id) || (CONFIG.FOTOS_PATH + p.id + '.jpg');
 }
 function imgTag(p){
   const local = fotoUrl(p);
