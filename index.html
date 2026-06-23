@@ -221,7 +221,7 @@
 </div>
 <script>
 const CONFIG = {
-  SHEET_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTAU-LDIGgGqZ7kK7MMLvhZ-VWvW3hzOh-Iw_uQLkvDIedjxqQ74rqlNFjI9SwWFA/pub?gid=1221015975&single=true&output=csv',
+  SHEET_CSV_URL: 'https://docs.google.com/spreadsheets/d/1XNBFeOr_zBzLtnSyj4ylmiFmDPe3X3LgTslFhDiN2aw/export?format=csv&gid=1221015975',
   FOTOS_PATH: 'fotos-na/',
   REFRESH_SECONDS: 60,
 };
@@ -265,7 +265,7 @@ function imgTag(p){
 async function fetchUltimaActualizacion(){
   try{
     const q = encodeURIComponent('select A order by A desc limit 1');
-    const url = 'https://docs.google.com/spreadsheets/d/1QZs0AndNPd9v_bzXJyCDkqdV2oXFyGC0/gviz/tq?tqx=out:json&gid=873596287&tq='+q;
+    const url = 'https://docs.google.com/spreadsheets/d/1XNBFeOr_zBzLtnSyj4ylmiFmDPe3X3LgTslFhDiN2aw/gviz/tq?tqx=out:json&gid=873596287&tq='+q;
     const r = await fetch(url);
     const t = await r.text();
     const json = JSON.parse(t.substring(47,t.length-2));
