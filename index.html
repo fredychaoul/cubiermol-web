@@ -75,6 +75,11 @@
   .card-badge.bajo { background:rgba(237,154,0,0.92); color:#fff; }
   .card-badge.sin { background:rgba(198,40,40,0.92); color:#fff; }
   .card-badge.res { background:rgba(21,101,192,0.92); color:#fff; }
+  .nota-box { margin-top:14px; padding:11px 13px; background:#fdf6e7; border-left:3px solid var(--bajo); border-radius:6px; }
+  .nota-box .nl { font-size:10px; font-weight:700; color:var(--bajo); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:5px; }
+  .nota-box .nt { font-size:13px; color:var(--text); line-height:1.45; white-space:pre-wrap; word-break:break-word; }
+  .card-nota { position:absolute; top:10px; left:10px; font-size:13px; line-height:1; background:rgba(255,255,255,0.94); border-radius:20px; padding:5px 7px; box-shadow:0 1px 3px rgba(0,0,0,0.18); }
+  .list-nota { font-size:12px; margin-right:5px; }
   .card-badge.trans { background:rgba(106,27,154,0.92); color:#fff; }
   .card-body { padding:13px 14px 14px; flex:1; display:flex; flex-direction:column; }
   .card-name { font-size:15px; font-weight:600; line-height:1.25; }
@@ -212,6 +217,10 @@
         <div class="l">Precio/placa</div><div class="v" id="m-precio-placa"></div>
         <div class="l" id="l-mxn" style="display:none;color:var(--text-3)">Equiv. MXN/m²</div><div class="v" id="m-precio-mxn" style="display:none;font-size:12px;color:var(--text-3)"></div>
       </div>
+      <div class="nota-box" id="m-nota-box" style="display:none">
+        <div class="nl">Nota interna · no se comparte al cliente</div>
+        <div class="nt" id="m-nota"></div>
+      </div>
       <button class="modal-wa" id="m-wa">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.7 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2z"/></svg>
         Compartir por WhatsApp
@@ -304,15 +313,15 @@ function numMX(v){
   return isNaN(n)?0:n;
 }
 function parsearCSV(csv){
-  const lines=csv.split(/\r?\n/).filter(l=>l.length>0); if(lines.length<2)return [];
+  const rows=parseCSVCompleto(csv); if(rows.length<2)return [];
   function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[²ÂÃ\s]+/g,' ').replace(/[^A-Z0-9 ]/g,'').trim();}
-  const hraw=parseLinea(lines[0]); const h=hraw.map(norm);
+  const hraw=rows[0]; const h=hraw.map(norm);
   function fc(){for(let k=0;k<arguments.length;k++){const i=h.indexOf(norm(arguments[k]));if(i>=0)return i;}return -1;}
-  const idx={id:fc('ID','CODIGO'),codigo:fc('CODIGO PROVEEDOR','COD PROVEEDOR','CODIGO 2'),descripcion:fc('DESCRIPCION'),material:fc('MATERIAL'),tipo:fc('TIPO'),largo:fc('LARGO'),ancho:fc('ANCHO'),espesor:fc('ESPESOR'),m2pza:fc('M2 X PZA','M2/PZA'),existencia:fc('EXISTENCIA','STOCK'),reservadas:fc('RESERVADAS','RES'),disponible:fc('DISPONIBLE','DISP'),transito:fc('EN TRANSITO','EN TRÁNSITO','TRANSITO','TRÁNSITO','EN_TRANSITO'),precioM2:fc('PRECIO M2','PRECIOM2','PRECIO/M2'),precioPlaca:fc('PRECIO PLACA','PRECIOPLACA','PRECIO/PLACA'),moneda:fc('MONEDA')};
+  const idx={id:fc('ID','CODIGO'),codigo:fc('CODIGO PROVEEDOR','COD PROVEEDOR','CODIGO 2'),descripcion:fc('DESCRIPCION'),material:fc('MATERIAL'),tipo:fc('TIPO'),largo:fc('LARGO'),ancho:fc('ANCHO'),espesor:fc('ESPESOR'),m2pza:fc('M2 X PZA','M2/PZA'),existencia:fc('EXISTENCIA','STOCK'),reservadas:fc('RESERVADAS','RES'),disponible:fc('DISPONIBLE','DISP'),transito:fc('EN TRANSITO','EN TRÁNSITO','TRANSITO','TRÁNSITO','EN_TRANSITO'),precioM2:fc('PRECIO M2','PRECIOM2','PRECIO/M2'),precioPlaca:fc('PRECIO PLACA','PRECIOPLACA','PRECIO/PLACA'),moneda:fc('MONEDA'),nota:fc('NOTA INTERNA','NOTA','NOTAS','COMENTARIO','COMENTARIOS')};
   if(idx.id<0||idx.disponible<0){document.getElementById('content').innerHTML='<div class="error-box">No se encontraron columnas ID/DISPONIBLE.\nColumnas: '+hraw.join(' | ')+'</div>';return [];}
   const out=[];
-  for(let i=1;i<lines.length;i++){
-    const row=parseLinea(lines[i]); const id=row[idx.id]; if(!id)continue;
+  for(let i=1;i<rows.length;i++){
+    const row=rows[i]; const id=row[idx.id]; if(!id)continue;
     const mr=String(row[idx.material]||'').toUpperCase().trim(); let mat='OTRO';
     if(mr.includes('CUARZO'))mat='CUARZO';
     else if(mr.includes('MARMOL')||mr.includes('MÁRMOL'))mat='MÁRMOL';
@@ -321,12 +330,29 @@ function parsearCSV(csv){
     else if(mr.includes('CUARCITA')||mr.includes('CUARZITA'))mat='CUARCITA';
     else if(mr.includes('DEKTON')||mr.includes('DEKTÓN'))mat='DEKTÓN';
     else if(mr.includes('BASALTINA'))mat='BASALTINA';
-    out.push({id:id,codigo:row[idx.codigo]||'',descripcion:row[idx.descripcion]||'',material:mat,tipo:row[idx.tipo]||'',largo:numMX(row[idx.largo]),ancho:numMX(row[idx.ancho]),espesor:row[idx.espesor]||'',m2pza:numMX(row[idx.m2pza]),existencia:numMX(row[idx.existencia]),reservadas:numMX(row[idx.reservadas]),disponible:numMX(row[idx.disponible]),transito:idx.transito>=0?numMX(row[idx.transito]):0,precioM2:idx.precioM2>=0?numMX(row[idx.precioM2]):0,precioPlaca:idx.precioPlaca>=0?numMX(row[idx.precioPlaca]):0,moneda:idx.moneda>=0?String(row[idx.moneda]||'').trim().toUpperCase():''});
+    out.push({id:id,codigo:row[idx.codigo]||'',descripcion:row[idx.descripcion]||'',material:mat,tipo:row[idx.tipo]||'',largo:numMX(row[idx.largo]),ancho:numMX(row[idx.ancho]),espesor:row[idx.espesor]||'',m2pza:numMX(row[idx.m2pza]),existencia:numMX(row[idx.existencia]),reservadas:numMX(row[idx.reservadas]),disponible:numMX(row[idx.disponible]),transito:idx.transito>=0?numMX(row[idx.transito]):0,precioM2:idx.precioM2>=0?numMX(row[idx.precioM2]):0,precioPlaca:idx.precioPlaca>=0?numMX(row[idx.precioPlaca]):0,moneda:idx.moneda>=0?String(row[idx.moneda]||'').trim().toUpperCase():'',nota:idx.nota>=0?String(row[idx.nota]||'').trim():''});
   }
   return out;
 }
 
-function parseLinea(l){const r=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(ch==='"'){if(q&&l[i+1]==='"'){c+='"';i++;}else q=!q;}else if(ch===','&&!q){r.push(c.trim());c='';}else c+=ch;}r.push(c.trim());return r;}
+function parseCSVCompleto(csv){
+  const rows=[]; let row=[], cell='', q=false;
+  for(let i=0;i<csv.length;i++){
+    const ch=csv[i];
+    if(q){
+      if(ch==='"'){ if(csv[i+1]==='"'){cell+='"';i++;} else q=false; }
+      else cell+=ch;
+    }else{
+      if(ch==='"') q=true;
+      else if(ch===','){ row.push(cell.trim()); cell=''; }
+      else if(ch==='\r'){ /* se ignora: los CRLF se normalizan aqui */ }
+      else if(ch==='\n'){ row.push(cell.trim()); rows.push(row); row=[]; cell=''; }
+      else cell+=ch;
+    }
+  }
+  if(cell!==''||row.length){ row.push(cell.trim()); rows.push(row); }
+  return rows.filter(r=>r.length>1||(r[0]&&r[0]!==''));
+}
 
 function setView(v){VIEW=v;document.getElementById('btn-galeria').classList.toggle('active',v==='galeria');document.getElementById('btn-lista').classList.toggle('active',v==='lista');render();}
 
@@ -376,9 +402,9 @@ function fmtPlaca(p){
 
 function render(){const f=filtrar();const cont=document.getElementById('content');document.getElementById('shown').textContent=f.length+' productos';if(f.length===0){cont.innerHTML='<div class="empty">Sin resultados</div>';return;}IDX_VISIBLE=f;if(VIEW==='galeria')renderGaleria(f,cont);else renderLista(f,cont);}
 
-function renderGaleria(f,cont){cont.className='gallery';cont.innerHTML=f.map((p,i)=>{const foto=CONFIG.FOTOS_PATH+p.id+'.jpg';const badge=dispClass(p)||'ok';const badgeTxt=dispLabel(p);const placa=fmtPlaca(p);return '<div class="card" data-idx="'+i+'"><div class="card-img">'+imgTag(p)+'<span class="card-badge '+badge+'">'+badgeTxt+'</span></div><div class="card-body"><div class="card-name">'+esc(p.descripcion)+'</div><div class="card-meta">'+p.material+'</div><div class="card-meta" style="margin-top:3px;font-size:11px;color:var(--text-3)">'+placa+'</div>'+(p.transito>0?'<div class="card-meta" style="margin-top:4px;font-size:11px;font-weight:600;color:var(--transit)">'+p.transito+' en tránsito</div>':'')+'<div class="card-actions"><button class="card-wa" onclick="event.stopPropagation();compartirWA('+i+')"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.7 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2z"/></svg>Compartir</button></div></div></div>';}).join('');cont.querySelectorAll('.card').forEach(el=>el.addEventListener('click',()=>mostrarDetalle(f[parseInt(el.dataset.idx)])));}
+function renderGaleria(f,cont){cont.className='gallery';cont.innerHTML=f.map((p,i)=>{const foto=CONFIG.FOTOS_PATH+p.id+'.jpg';const badge=dispClass(p)||'ok';const badgeTxt=dispLabel(p);const placa=fmtPlaca(p);return '<div class="card" data-idx="'+i+'"><div class="card-img">'+imgTag(p)+'<span class="card-badge '+badge+'">'+badgeTxt+'</span>'+(p.nota?'<span class="card-nota" title="Tiene nota interna">📌</span>':'')+'</div><div class="card-body"><div class="card-name">'+esc(p.descripcion)+'</div><div class="card-meta">'+p.material+'</div><div class="card-meta" style="margin-top:3px;font-size:11px;color:var(--text-3)">'+placa+'</div>'+(p.transito>0?'<div class="card-meta" style="margin-top:4px;font-size:11px;font-weight:600;color:var(--transit)">'+p.transito+' en tránsito</div>':'')+'<div class="card-actions"><button class="card-wa" onclick="event.stopPropagation();compartirWA('+i+')"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.7 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2z"/></svg>Compartir</button></div></div></div>';}).join('');cont.querySelectorAll('.card').forEach(el=>el.addEventListener('click',()=>mostrarDetalle(f[parseInt(el.dataset.idx)])));}
 
-function renderLista(f,cont){cont.className='list';cont.innerHTML=f.map((p,i)=>{const foto=CONFIG.FOTOS_PATH+p.id+'.jpg';const cod=p.codigo?' · cód '+p.codigo:'';const placa=fmtPlaca(p);return '<div class="product" data-idx="'+i+'"><div class="thumb">'+imgTag(p)+'</div><div><div class="name">'+esc(p.descripcion)+'</div><div class="meta-info">'+p.material+' · '+placa+' · ID '+p.id+cod+(fmtPrecio(p)?' · '+fmtPrecio(p):'')+'</div></div><div class="num stock"><div class="num-label">Stock</div><div class="num-value">'+p.existencia+'</div></div><div class="num res"><div class="num-label">Res</div><div class="num-value">'+p.reservadas+'</div></div><div class="num disp '+dispClass(p)+'"><div class="num-label">Disp</div><div class="num-value">'+p.disponible+'</div></div><div class="num trans"><div class="num-label">Tráns</div><div class="num-value" style="color:var(--transit)">'+(p.transito>0?p.transito:'—')+'</div></div><button class="card-wa" style="padding:7px 9px;min-width:auto" onclick="event.stopPropagation();compartirWA('+i+')"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.7 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2z"/></svg></button><div class="dot '+dotClass(p)+'" style="justify-self:center"></div></div>';}).join('');cont.querySelectorAll('.product').forEach(el=>el.addEventListener('click',()=>mostrarDetalle(f[parseInt(el.dataset.idx)])));}
+function renderLista(f,cont){cont.className='list';cont.innerHTML=f.map((p,i)=>{const foto=CONFIG.FOTOS_PATH+p.id+'.jpg';const cod=p.codigo?' · cód '+p.codigo:'';const placa=fmtPlaca(p);return '<div class="product" data-idx="'+i+'"><div class="thumb">'+imgTag(p)+'</div><div><div class="name">'+(p.nota?'<span class="list-nota" title="Tiene nota interna">📌</span>':'')+esc(p.descripcion)+'</div><div class="meta-info">'+p.material+' · '+placa+' · ID '+p.id+cod+(fmtPrecio(p)?' · '+fmtPrecio(p):'')+'</div></div><div class="num stock"><div class="num-label">Stock</div><div class="num-value">'+p.existencia+'</div></div><div class="num res"><div class="num-label">Res</div><div class="num-value">'+p.reservadas+'</div></div><div class="num disp '+dispClass(p)+'"><div class="num-label">Disp</div><div class="num-value">'+p.disponible+'</div></div><div class="num trans"><div class="num-label">Tráns</div><div class="num-value" style="color:var(--transit)">'+(p.transito>0?p.transito:'—')+'</div></div><button class="card-wa" style="padding:7px 9px;min-width:auto" onclick="event.stopPropagation();compartirWA('+i+')"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.7 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2z"/></svg></button><div class="dot '+dotClass(p)+'" style="justify-self:center"></div></div>';}).join('');cont.querySelectorAll('.product').forEach(el=>el.addEventListener('click',()=>mostrarDetalle(f[parseInt(el.dataset.idx)])));}
 
 function msgWA(p){const m2=(p.largo&&p.ancho)?(p.largo*p.ancho):(p.m2pza||0);let msg='*'+p.descripcion+'*\n';msg+='Material: '+p.material+'\n';if(p.largo&&p.ancho){msg+='Formato: Largo '+p.largo.toFixed(2)+'m · Ancho '+p.ancho.toFixed(2)+'m';const e=fmtEspesor(p.espesor);if(e)msg+=' · Espesor '+e;msg+='\n';}if(m2)msg+='Superficie: '+m2.toFixed(2)+' m² por placa\n';var pr=fmtPrecio(p);if(pr)msg+='Precio: '+pr+'\n';msg+='Disponibilidad: '+dispLabelWA(p)+'\n\n_Cubiermol · Stone Design_';return msg;}
 
@@ -413,7 +439,7 @@ async function compartirProducto(p){
 
 function compartirWA(i){compartirProducto(IDX_VISIBLE[i]);}
 
-function mostrarDetalle(p){document.getElementById('m-name').textContent=p.descripcion;document.getElementById('m-sub').textContent=p.material+(p.tipo?' · '+p.tipo:'');document.getElementById('m-id').textContent=p.id;document.getElementById('m-codigo').textContent=p.codigo||'—';document.getElementById('m-material').textContent=p.material;document.getElementById('m-tipo').textContent=p.tipo||'—';document.getElementById('m-dim').textContent=(p.largo&&p.ancho)?('Largo '+p.largo.toFixed(2)+'m · Ancho '+p.ancho.toFixed(2)+'m'):'—';document.getElementById('m-esp').textContent=fmtEspesor(p.espesor)||'—';var m2calc=(p.largo&&p.ancho)?(p.largo*p.ancho):(p.m2pza||0);document.getElementById('m-m2').textContent=m2calc.toFixed(2)+' m²';
+function mostrarDetalle(p){var nbox=document.getElementById('m-nota-box');if(p.nota){document.getElementById('m-nota').textContent=p.nota;nbox.style.display='';}else{document.getElementById('m-nota').textContent='';nbox.style.display='none';}document.getElementById('m-name').textContent=p.descripcion;document.getElementById('m-sub').textContent=p.material+(p.tipo?' · '+p.tipo:'');document.getElementById('m-id').textContent=p.id;document.getElementById('m-codigo').textContent=p.codigo||'—';document.getElementById('m-material').textContent=p.material;document.getElementById('m-tipo').textContent=p.tipo||'—';document.getElementById('m-dim').textContent=(p.largo&&p.ancho)?('Largo '+p.largo.toFixed(2)+'m · Ancho '+p.ancho.toFixed(2)+'m'):'—';document.getElementById('m-esp').textContent=fmtEspesor(p.espesor)||'—';var m2calc=(p.largo&&p.ancho)?(p.largo*p.ancho):(p.m2pza||0);document.getElementById('m-m2').textContent=m2calc.toFixed(2)+' m²';
   var mon=p.moneda||'MXN';var sym=mon==='USD'?'USD $':'$';
   document.getElementById('m-precio-m2').textContent=p.precioM2?(sym+Math.round(p.precioM2).toLocaleString('es-MX')):'—';
   document.getElementById('m-precio-placa').textContent=p.precioPlaca?(sym+Math.round(p.precioPlaca).toLocaleString('es-MX')):'—';
