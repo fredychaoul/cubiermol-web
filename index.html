@@ -284,6 +284,7 @@ async function fetchUltimaActualizacion(){
     }
   }catch(e){}
 }
+let MOSTRAR_AGOTADOS=false;
 let DATA=[], MATERIAL_FILTER='TODO', SEARCH='', UPDATED_AT=null, VIEW='galeria', IDX_VISIBLE=[];
 const MAT_ORDER=['CUARZO','MÁRMOL','GRANITO','SINTERIZADA','CUARCITA','DEKTÓN','BASALTINA','OTRO'];
 
@@ -359,15 +360,18 @@ function setView(v){VIEW=v;document.getElementById('btn-galeria').classList.togg
 function updateTimestamp(){if(!UPDATED_AT)return;const d=Math.floor((new Date()-UPDATED_AT)/1000);document.getElementById('updated').textContent=d>60?('hace '+Math.floor(d/60)+' min'):('hace '+d+'s');}
 setInterval(updateTimestamp,10000);
 
-function renderTabs(){const c={TODO:DATA.length};for(const p of DATA)c[p.material]=(c[p.material]||0)+1;const mats=['TODO'].concat(MAT_ORDER.filter(m=>c[m]>0));const t=document.getElementById('tabs');t.innerHTML=mats.map(m=>'<div class="tab'+(m===MATERIAL_FILTER?' active':'')+'" data-mat="'+m+'">'+m+'<span class="count">'+(c[m]||0)+'</span></div>').join('');t.querySelectorAll('.tab').forEach(el=>el.addEventListener('click',()=>{MATERIAL_FILTER=el.dataset.mat;renderTabs();render();}));}
+function renderTabs(){const B=baseVisible();const c={TODO:B.length};for(const p of B)c[p.material]=(c[p.material]||0)+1;const mats=['TODO'].concat(MAT_ORDER.filter(m=>c[m]>0));const t=document.getElementById('tabs');t.innerHTML=mats.map(m=>'<div class="tab'+(m===MATERIAL_FILTER?' active':'')+'" data-mat="'+m+'">'+m+'<span class="count">'+(c[m]||0)+'</span></div>').join('');t.querySelectorAll('.tab').forEach(el=>el.addEventListener('click',()=>{MATERIAL_FILTER=el.dataset.mat;renderTabs();render();}));}
 
-function renderStats(){const total=DATA.reduce((s,p)=>s+(p.disponible||0),0);const reservado=DATA.filter(p=>todoReservado(p)).length;const sin=DATA.filter(p=>p.disponible===0&&!todoReservado(p)).length;const bajo=DATA.filter(p=>p.disponible>0&&p.disponible<=3).length;document.getElementById('stats').innerHTML='<div class="stat"><div class="stat-label">Partidas</div><div class="stat-value">'+DATA.length+'</div></div><div class="stat"><div class="stat-label">Placas disponibles</div><div class="stat-value ok">'+total+'</div></div><div class="stat"><div class="stat-label">Reservado</div><div class="stat-value" style="color:var(--res)">'+reservado+'</div></div><div class="stat"><div class="stat-label">Agotado</div><div class="stat-value danger">'+sin+'</div></div>';}
+function renderStats(){const total=DATA.reduce((s,p)=>s+(p.disponible||0),0);const reservado=DATA.filter(p=>todoReservado(p)).length;const sin=DATA.filter(p=>esAgotado(p)).length;const bajo=DATA.filter(p=>p.disponible>0&&p.disponible<=3).length;document.getElementById('stats').innerHTML='<div class="stat"><div class="stat-label">Partidas</div><div class="stat-value">'+DATA.length+'</div></div><div class="stat"><div class="stat-label">Placas disponibles</div><div class="stat-value ok">'+total+'</div></div><div class="stat"><div class="stat-label">Reservado</div><div class="stat-value" style="color:var(--res)">'+reservado+'</div></div><div class="stat" onclick="toggleAgotados()" style="cursor:pointer" title="Toca para '+(MOSTRAR_AGOTADOS?'ocultar':'ver')+' los agotados"><div class="stat-label">Agotado</div><div class="stat-value danger">'+sin+'</div><div style="font-size:10px;color:var(--text-3);margin-top:2px">'+(MOSTRAR_AGOTADOS?'visibles · toca para ocultar':'ocultos · toca para ver')+'</div></div>';}
 
-function filtrar(){let f=DATA;if(MATERIAL_FILTER!=='TODO')f=f.filter(p=>p.material===MATERIAL_FILTER);if(SEARCH){const q=SEARCH.toLowerCase();f=f.filter(p=>String(p.id).toLowerCase().includes(q)||String(p.codigo).toLowerCase().includes(q)||p.descripcion.toLowerCase().includes(q)||p.material.toLowerCase().includes(q));}f.sort((a,b)=>{const ma=MAT_ORDER.indexOf(a.material),mb=MAT_ORDER.indexOf(b.material);if(ma!==mb)return ma-mb;return a.descripcion.localeCompare(b.descripcion);});return f;}
+function filtrar(){let f=baseVisible();if(MATERIAL_FILTER!=='TODO')f=f.filter(p=>p.material===MATERIAL_FILTER);if(SEARCH){const q=SEARCH.toLowerCase();f=f.filter(p=>String(p.id).toLowerCase().includes(q)||String(p.codigo).toLowerCase().includes(q)||p.descripcion.toLowerCase().includes(q)||p.material.toLowerCase().includes(q));}f.sort((a,b)=>{const ma=MAT_ORDER.indexOf(a.material),mb=MAT_ORDER.indexOf(b.material);if(ma!==mb)return ma-mb;return a.descripcion.localeCompare(b.descripcion);});return f;}
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function todoReservado(p){return p.disponible===0 && p.existencia>0 && p.reservadas>0;}
 function enTransito(p){return p.disponible===0 && p.existencia===0 && p.transito>0;}
+function esAgotado(p){return p.disponible===0 && !todoReservado(p) && !enTransito(p);}
+function baseVisible(){return MOSTRAR_AGOTADOS?DATA:DATA.filter(p=>!esAgotado(p));}
+function toggleAgotados(){MOSTRAR_AGOTADOS=!MOSTRAR_AGOTADOS;renderTabs();renderStats();render();}
 function dispClass(p){if(enTransito(p))return 'trans';if(todoReservado(p))return 'res';return p.disponible===0?'sin':(p.disponible<=3?'bajo':'');}
 function dotClass(p){if(enTransito(p))return 'trans';if(todoReservado(p))return 'res';return p.disponible===0?'sin':(p.disponible<=3?'bajo':(p.reservadas>0?'res':'ok'));}
 function dispLabel(p){if(enTransito(p))return 'En tránsito';if(todoReservado(p))return 'Reservado';return p.disponible===0?'Agotado':(p.disponible<=3?'Últimas piezas':'Disponible');}
